@@ -1,0 +1,232 @@
+import mysql.connector
+from mysql.connector import Error
+import csv
+import random
+
+try:
+    connection = mysql.connector.connect(
+        host='localhost',
+        user='root',
+        password='',
+        database='bus_ticket')
+    if connection.is_connected():
+        cursor = connection.cursor()
+        cursor.execute("SELECT DATABASE()")
+        record = cursor.fetchone()
+        print("Connection established to: ", record)
+
+except Error as e:
+    print("Error while connecting to MySQL", e)
+
+cursor.execute('''
+    CREATE TABLE IF NOT EXISTS users (
+        user_id int(10) PRIMARY KEY,
+        username VARCHAR(255),
+        password VARCHAR(20),
+        gender varchar(20)
+    )
+''')
+h=2728
+cursor.execute('''CREATE TABLE IF NOT EXISTS bus_routes(bus_id int(10),route VARCHAR(50))''')
+
+cursor.execute('''CREATE TABLE IF NOT EXISTS bookings ( user_id INT(10),bus_id INT(10),fare int(5))''')
+
+
+def create_user(user_id,username, password, gender):
+    cursor = connection.cursor()
+    query = "INSERT INTO users (user_id ,username , password, gender) VALUES (%s,%s,%s,%s)"
+    cursor.execute(query,(user_id,username,password,gender))
+    connection.commit()
+    print("User registered successfully")
+
+def login_user(user_id, password):
+    cursor = connection.cursor()
+    query = "SELECT * FROM users WHERE user_id = %s AND password = %s"
+    cursor.execute(query, (user_id, password))
+    result = cursor.fetchone()
+    if result:
+        return True
+    else:
+        return False
+
+def manage_bus_route(bus_id, route):
+    cursor = connection.cursor()
+    query = "INSERT INTO bus_routes (bus_id, route) VALUES (%s, %s)"
+    cursor.execute(query, (bus_id, route))
+    connection.commit()
+    print("Bus route added successfully")
+
+def book_ticket(booking_id,user_id, bus_id,gender):
+    cursor = connection.cursor()
+    if gender == 'female':
+        fare = 0
+    else:
+        fare = 20 # You can replace 50 with the actual fare"
+    query="INSERT INTO bookings (booking_id,user_id,bus_id,fare) VALUES (%s,%s,%s ,%s)"
+    cursor.execute(query, (user_id, bus_id, fare))
+    connection.commit()
+    print("Ticket booked successfully")
+
+
+def cancel_ticket(booking_id):
+    cursor = connection.cursor()
+    query = "DELETE FROM bookings WHERE booking_id = %s"
+    cursor.execute(query, (booking_id,))
+    connection.commit()
+    print("Ticket cancelled successfully")
+
+def generate_ticket(booking_id):
+    cursor = connection.cursor()
+    query = "SELECT * FROM bookings WHERE booking_id = %s"
+    cursor.execute(query, (booking_id,))
+    result = cursor.fetchall()
+    if result:
+        print("Booking ID: ", result[0])
+        print("User ID: ", result[1])
+        print("Bus ID: ", result[2])
+        print("Fare: ", result[3])
+    else:
+        print("No ticket found for this booking ID")
+
+
+def view_booked_tickets(user_id):
+    cursor = connection.cursor()
+    query = "SELECT * FROM bookings WHERE user_id = %s"
+    cursor.execute(query, (user_id,))
+    result = cursor.fetchall()
+    if result:
+        for row in result:
+            print("Booking ID: ", row[0])
+            print("User ID: ", row[1])
+            print("Bus ID: ", row[2])
+            print("Fare: ", row[3])
+            print("----------------------------------------")
+    else:
+        print("No tickets booked by this user")
+
+def check_seat_availability(bus_id):
+    cursor = connection.cursor()
+    total_seats_query = "SELECT total_seats FROM bus_routes WHERE bus_id = %s"
+    cursor.execute(total_seats_query, (bus_id,))
+    total_seats = cursor.fetchone()[0]
+
+    booked_seats_query = "SELECT seat_number FROM bookings WHERE bus_id = %s"
+    cursor.execute(booked_seats_query, (bus_id,))
+    booked_seats = [seat[0] for seat in cursor.fetchall()]
+    available_seats = [seat for seat in range(1, total_seats + 1) if seat not in booked_seats]
+
+    print(f"Available seats for bus {bus_id}: {available_seats}")
+
+
+def save_table_to_csv(f):
+    query = "SELECT * FROM bookings"
+    cursor.execute(query,)
+    cursor.commit()
+    results = cursor.fetchall()
+    
+    with open(f, 'w', newline='') as csv_file:
+        csv_writer = csv.writer(csv_file)
+        
+        csv_writer.writerow(['username','user_id', 'booking_id', 'gender','fare'])
+       
+        csv_writer.writerows(results)
+
+
+def main_menu():
+   print("""
+            =======================================
+               WELCOME TO BUS-TICKET MANAGAEMENT
+            =======================================
+    """ )
+    ans='y'
+    while ans=='y':
+        print("""==============MENU==============
+                          1.Create USER
+                          2.Login 
+                          3.Bus route
+                          4.Book ticket
+                          5.Seat availability
+                          6.Generate ticket
+                          7.Cancel ticket
+                          8.View history of ticket booked
+                          9.Data display
+                          10.EXIT
+                ==================================
+                                                """)
+                                               
+    
+        ch=int(input("enter your chocie:"))
+        if ch==1:
+            user_id=random.randint(10000,50000)
+            print("user_id:",user_id)
+            username=input("enter username:")
+            password=input("create password:")
+            gender=input("enter gender:")
+            create_user(user_id,username,password,gender)
+            print("user created")
+        elif ch==2:
+            user_id=int(input("enter user_id:"))
+            password=input("enter password:")
+            result=login_user(user_id,password)
+            if result:
+                print("login successful.")
+
+            else:
+                print("invaild user_id or password.")
+        elif ch==3:
+            bus_id=random.randint(100,500)
+            print("bus_id:",bus_id)
+            route=input("enter route name:")
+            manage_bus_route(bus_id,route)
+
+        elif ch==4:
+            user_id=int(input("enter user_id:"))
+            bus_id=input("enter bus_id:")
+            gender=input("enter gender:")
+            booking_id=random.randint(1000,3000)
+            book_ticket(booking_id,user_id, bus_id,gender)
+
+        elif ch==5:
+            booking_id=int(input("enter booking_id:"))
+            print("booking_id:",booking_id)
+            cancel_ticket(booking_id)
+
+        elif ch==6:
+            bus_id = int(input("enter bus_id:"))
+            check_seat_availability(bus_id)
+            
+        elif ch==7:
+            booking_id=int(input("enter booking_id:"))
+            result=generate_ticket(booking_id)
+            print(result)
+            haha
+            
+        elif ch==8:
+            user_id = input("Enter user id: ")
+            result = view_booked_tickets( user_id)
+            for row in result:
+                print(row)
+
+        elif ch==9:
+            d=int(input("enter password:"))
+            if d in h:
+                fh = open("booking_data.csv", 'r')
+                x = csv.reader(fh)
+                for i in x:
+                    print(i)
+                    save_table_to_csv("booking_data.csv")
+                    fh.close()
+            else:
+                print('INVALID PASSWORD!!!')
+        elif ch==10:
+            print("\n EXITING")
+
+
+        else:
+            print("invalid choice. please select a valid option.")
+
+        ans=input("want to perform another operation(y/n)")
+
+
+cursor.close()  
+main_menu()
